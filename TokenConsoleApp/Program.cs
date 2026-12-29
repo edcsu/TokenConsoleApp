@@ -1,32 +1,52 @@
-﻿using Microsoft.Extensions.Configuration;
-using Newtonsoft.Json;
-using System;
-using System.Threading.Tasks;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Refit;
+using TokenConsoleApp;
 
-namespace TokenConsoleApp
+Console.WriteLine("Getting token from AuthService");
+
+// Settings come from appsettings.json, and env vars can override them.
+var config = new ConfigurationBuilder()
+    .AddJsonFile("appsettings.json")
+    .AddEnvironmentVariables()
+    .Build();
+
+var settings = config.GetRequiredSection(AuthSettings.ConfigurationName).Get<AuthSettings>()
+    ?? throw new InvalidOperationException("Authentication settings are missing");
+
+var services = new ServiceCollection();
+services.AddRefitGeneratedClient<IAuthApi>(AuthJsonContext.Default)
+    .ConfigureHttpClient(client => client.BaseAddress = new Uri(settings.Authority));
+
+await using var provider = services.BuildServiceProvider();
+var authApi = provider.GetRequiredService<IAuthApi>();
+
+// Ctrl+C cancels the request.
+using var cancellation = new CancellationTokenSource();
+Console.CancelKeyPress += (_, e) =>
 {
-    internal class Program
+    e.Cancel = true;
+    cancellation.Cancel();
+};
+
+Console.WriteLine($"Accessing: {settings.Authority}");
+
+try
+{
+    var request = new TokenRequest(settings.ClientId, settings.ClientSecret)
     {
-        static async Task Main(string[] args)
-        {
-            Console.WriteLine("Getting token from AuthService");
+        Scope = string.IsNullOrWhiteSpace(settings.AccessScope) ? null : settings.AccessScope
+    };
+    var token = await authApi.GetTokenAsync(request, cancellation.Token);
 
-            // Build a config object, using env vars and JSON providers.
-            var config = new ConfigurationBuilder()
-                .AddJsonFile("appsettings.json")
-                .AddEnvironmentVariables()
-                .Build();
-
-            // Get AuthServiceSettings values from the config.
-            var settings = config.GetRequiredSection(AuthSettings.ConfigurationName).Get<AuthSettings>();
-
-            Console.WriteLine($"Accessing: {settings.Authority}");
-            var tokenResult = await TokenHelper.GetAuthorizeToken(settings);
-            var tokenDetails = JsonConvert.DeserializeObject<TokenResponse>(tokenResult);
-            Console.WriteLine($"Access token: {tokenDetails.AccessToken}");
-            Console.WriteLine($"Expires In: {tokenDetails.ExpiresIn} seconds");
-            Console.WriteLine($"TokenType: {tokenDetails.TokenType}");
-            Console.WriteLine($"Scope: {tokenDetails.Scope}");
-        }
-    }
+    Console.WriteLine($"Access token: {token.AccessToken}");
+    Console.WriteLine($"Expires In: {token.ExpiresIn} seconds");
+    Console.WriteLine($"TokenType: {token.TokenType}");
+    Console.WriteLine($"Scope: {token.Scope}");
+}
+catch (ApiException ex)
+{
+    Console.WriteLine(ex.StatusCode);
+    Console.WriteLine(ex.Content);
+    throw;
 }
