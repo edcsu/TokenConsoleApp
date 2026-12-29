@@ -18,7 +18,7 @@ The app reads the `Authentication` section of `TokenConsoleApp/appsettings.json`
 | `ClientId`     | Yes      | Your client ID                  |
 | `ClientSecret` | Yes      | Your client secret              |
 | `ApiName`      | No       | Not used by the app yet         |
-| `AccessScope`  | No       | Not sent in the token request   |
+| `AccessScope`  | No       | Scopes, separated by spaces     |
 
 Environment variables override the file. Use them to keep your secret out of git:
 

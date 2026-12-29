@@ -33,7 +33,10 @@ Console.WriteLine($"Accessing: {settings.Authority}");
 
 try
 {
-    var request = new TokenRequest(settings.ClientId, settings.ClientSecret);
+    var request = new TokenRequest(settings.ClientId, settings.ClientSecret)
+    {
+        Scope = string.IsNullOrWhiteSpace(settings.AccessScope) ? null : settings.AccessScope
+    };
     var token = await authApi.GetTokenAsync(request, cancellation.Token);
 
     Console.WriteLine($"Access token: {token.AccessToken}");
